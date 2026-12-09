@@ -19,7 +19,7 @@ if [[ -n "$restaurations" && ! -r "$restaurations" ]]; then
     exit 2
 fi
 
-source "$(dirname "$0")/rapport.sh"
+source "$(dirname "$0")/afficher-rapport.sh"
 
 sortie=$(awk -F '\t' -v environnement="$environnement" -v a_restaurer=inscriptions \
     -v avec_restaurations="${restaurations:+1}" '
@@ -99,11 +99,11 @@ sortie=$(awk -F '\t' -v environnement="$environnement" -v a_restaurer=inscriptio
             if (succes != nombre) {
                 raison = "sauvegarde absente ou en echec"
             } else if (avec_restaurations != "1") {
-                raison = "journal des restaurations non fourni"
+                raison = "journal des restaurations non fourni"; id = ""
             } else if (!(id in statut_restau)) {
-                raison = "aucune restauration en " environnement
+                raison = "aucune restauration de " id " en " environnement; id = ""
             } else {
-                raison = "restauration " statut_restau[id]
+                raison = "restauration " statut_restau[id] " à " heure_restau[id]
             }
             printf "#RAPPORT\t%s\t%s\t%s\t%s\n",
                 go ? "GO" : "STOP", environnement, (id != "" ? id : "-"), raison
@@ -120,6 +120,7 @@ printf '%s\n' "$sortie" | grep -v '^#RAPPORT'
 ligne=$(printf '%s\n' "$sortie" | grep '^#RAPPORT' || true)
 if [[ -n "$ligne" ]]; then
     IFS=$'\t' read -r _ verdict env_preuve id_preuve raison <<< "$ligne"
+    [[ "$id_preuve" == "-" ]] && id_preuve=""
     afficher_rapport "$verdict" "$env_preuve" "$id_preuve" "$raison"
 fi
 exit "$code"
