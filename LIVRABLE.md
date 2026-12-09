@@ -1,6 +1,6 @@
 # Git A3 · Contrôle des sauvegardes d’Inscriptions
 
-- URL de notre dépôt GitHub public
+- URL de notre dépôt GitHub public : https://github.com/noahnono1500/sauvegardes-equipe
 - Participant 1 · Nom :PRATS · Prénom : Noah · Compte GitHub : noahnono1500
 - Participant 2 · Nom : DJAOUI · Prénom : Benjamin · Compte GitHub : Bnjdj
 
