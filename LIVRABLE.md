@@ -83,3 +83,12 @@
 - Décision (Noah) : STOP. Ne pas lancer la restauration d'Inscriptions en production : le seul essai de production pour INS-20261209-001 a échoué à 03:00, et le GO de la garde repose sur l'essai de recette.
 - Preuve manquante et prochaine vérification : un essai de restauration OK de INS-20261209-001 en production. Relancer cet essai, puis rejouer le contrôle avec le nouveau journal.
 - Décision (Benjamin) : STOP pour l'équipe de garde. J'ai rejoué sur db07ea7 : ticket → `STOP : preuve INS-20261209-001 en production (restauration ECHEC à 03:00)`, code 1 ; témoin → `GO : preuve INS-20261209-001 en production (restauration OK à 03:00)`, code 0 ; `restaurations-absentes` → `STOP : preuve absente en production (aucune restauration de INS-20261209-001 en production)`, code 1. Le rapport nomme maintenant l'environnement et l'identifiant de la preuve, donc la décision se justifie à la lecture. Prochaine vérification : ajouter au test un journal où la seule restauration OK est en recette, sans aucune ligne de production (STOP « preuve absente » attendu), puis rejouer le contrôle sur le journal du nouvel essai de production dès qu'il existe. — Benjamin
+
+## Vérification finale
+
+- [x] Notre dépôt GitHub et ses branches s’ouvrent sans connexion.
+- [x] LIVRABLE.md est sur main avec les deux parties et les six réponses.
+- [x] Les SHA, la pull request et les résultats cités sont consultables.
+- [x] La branche du matin pointe toujours sur le SHA figé à 11 h 50.
+- [x] Le dépôt contient seulement des données fictives et des preuves du TP.
+- [x] J’ai envoyé le lien avant 12 h 50 et conservé la référence du formulaire.
