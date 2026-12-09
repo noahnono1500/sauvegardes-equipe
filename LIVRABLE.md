@@ -48,3 +48,47 @@
 - Décision (Noah) : GO pour livrer 68eddf4, car le contrôle rend le verdict attendu sur les 3 journaux et ne change pas Portail et Connexion.
 - Décision (Benjamin) : GO pour 68eddf4. Mon test, qui échouait sur aca2235 et bb29fd9, passe sur cette version (3/3, code 0), et les anciens tests passent toujours. Observation liée à la révision bb29fd9 : avec seulement `inscriptions` ajouté à l'inventaire, le contrôle à 3 arguments affichait `GO : 3/3` sans aucune preuve de restauration. Livrer cette révision aurait validé une sauvegarde peut-être impossible à restaurer. Sur 68eddf4, le même appel donne STOP « restauration NON FOURNIE ». Vérification suivante proposée : ajouter un cas de test avec un journal de restauration illisible (code 2 attendu) et un cas où la restauration OK concerne un autre environnement que `production` (STOP attendu).
 - Preuve manquante : le job CI `controle_sauvegardes` appelle encore le script sans journal de restauration, il sort donc STOP code 1. Vérification suivante : brancher le vrai journal de restauration de la nuit dans ce job et vérifier qu'il sort GO sur le pipeline.
+## Partie 2 · Reprise de notre fonctionnalité
+
+- livraison-matin : https://github.com/noahnono1500/sauvegardes-equipe/tree/livraison-matin (68cdcae, inchangée)
+- Branche incident : https://github.com/noahnono1500/sauvegardes-equipe/tree/incident (créée par `git switch -c incident livraison-matin`)
+
+### Q4 · Hypothèse et reproduction
+
+**Noah**
+- Hypothèse écrite avant édition : le GO de la garde vient d'une preuve OK prise en recette (03:25) ; en production, la restauration de INS-20261209-001 a échoué (03:00). Si notre script ne retient que la production, il doit afficher STOP.
+- Sur 68cdcae : `bash scripts/verifier-sauvegardes.sh config/services-production.txt journaux/nuit.tsv production journaux/restaurations-ticket.tsv` → `inscriptions : restauration ECHEC (INS-20261209-001, 03:00)` puis `STOP : 3/3 sauvegardes OK, restauration KO (production)`, code 1. Témoin → GO, code 0.
+- Ligne qui justifie la décision : `03:00 production inscriptions INS-20261209-001 ECHEC`. La ligne `03:25 recette … OK` ne prouve rien pour la production.
+
+**Benjamin**
+- Hypothèse écrite avant édition (11 h 55) : le GO de la garde repose sur la preuve la plus récente pour INS-20261209-001, c'est-à-dire l'essai OK de 03:25 en **recette**. Un contrôle qui filtre l'environnement doit donner STOP sur le ticket et GO sur le témoin. Le rapport du matin, lui, n'affiche pas l'environnement de la preuve retenue.
+- Reproduction sur 68cdcae, avant toute modification : ticket → `inscriptions : restauration ECHEC (INS-20261209-001, 03:00)` puis `STOP : 3/3 sauvegardes OK, restauration KO (production)`, code 1. Témoin → `GO : 3/3 sauvegardes OK, restauration OK (production)`, code 0. Hypothèse confirmée : le verdict était déjà juste, mais rien dans le rapport ne montrait que la preuve venait de la production. C'est pour cela que j'ai pris la fonction d'affichage.
+- Observation signée sur la révision 6aa9bd8, réunie avec mes commits dans 0585e55 : la dernière ligne était `afficher_rapport: command not found`, car le script chargeait `rapport.sh` au lieu de `afficher-rapport.sh`, et `tests/test-restaurations.sh` passait de code 0 à code 1. Effet sur la décision : le verdict restait STOP pour le ticket, mais le rapport ne le justifiait toujours pas. Après db07ea7, les 4 suites de tests repassent à code 0. — Benjamin
+
+### Q5 · Changement repris
+
+- Commit du matin concerné : 69d3103. Sa condition `$3 == a_restaurer && $2 == environnement` filtrait déjà l'environnement : la sélection était correcte, nous l'avons démontrée par un test au lieu de la corriger.
+- **Noah** : 55cb9f4 ajoute les journaux du ticket et du témoin ; d5e1eb6 ajoute `tests/test-incident.sh` (ticket → STOP, témoin → GO) ; 6aa9bd8 branche l'affichage avant la réunion des branches et, seul, échoue (`rapport.sh: No such file or directory`, `afficher_rapport: command not found`) ; db07ea7 corrige le nom (`afficher-rapport.sh`) et transmet les quatre valeurs verdict, environnement, identifiant (vide sans preuve) et raison.
+- **Benjamin** :
+  - 2a347d4 ajoute `scripts/afficher-rapport.sh`, avec la fonction `afficher_rapport VERDICT ENVIRONNEMENT IDENTIFIANT RAISON`. Elle affiche `VERDICT : preuve ID en ENV (raison)`, ou `preuve absente` si l'identifiant est vide, et refuse avec le code 2 un verdict inconnu, une valeur vide ou un GO sans preuve.
+  - 948f57a ajoute `tests/test-afficher-rapport.sh`, qui teste la fonction directement : GO (témoin), STOP (ticket), STOP avec preuve absente, et refus d'un GO sans identifiant.
+  - 8cf7b1a fusionne ma branche `rapport-incident` dans `incident` (`--no-ff`). 0585e55 réunit ensuite ce merge avec 6aa9bd8 de Noah, poussé entre-temps. Les deux merges gardent les commits et les auteurs des deux branches.
+  - Découpage : la fonction et son test sont dans deux commits séparés. On peut relire l'affichage sans le test, et le test montre seul ce qu'on attend de l'affichage. — Benjamin
+
+### Q6 · Décision pour l’équipe de garde
+
+- Version testée : db07ea7 sur incident. `test-controle`, `test-restaurations`, `test-incident`, `test-afficher-rapport` : code 0.
+- Ticket → `STOP : preuve INS-20261209-001 en production (restauration ECHEC à 03:00)`, code 1.
+- Témoin → `GO : preuve INS-20261209-001 en production (restauration OK à 03:00)`, code 0.
+- Décision (Noah) : STOP. Ne pas lancer la restauration d'Inscriptions en production : le seul essai de production pour INS-20261209-001 a échoué à 03:00, et le GO de la garde repose sur l'essai de recette.
+- Preuve manquante et prochaine vérification : un essai de restauration OK de INS-20261209-001 en production. Relancer cet essai, puis rejouer le contrôle avec le nouveau journal.
+- Décision (Benjamin) : STOP pour l'équipe de garde. J'ai rejoué sur db07ea7 : ticket → `STOP : preuve INS-20261209-001 en production (restauration ECHEC à 03:00)`, code 1 ; témoin → `GO : preuve INS-20261209-001 en production (restauration OK à 03:00)`, code 0 ; `restaurations-absentes` → `STOP : preuve absente en production (aucune restauration de INS-20261209-001 en production)`, code 1. Le rapport nomme maintenant l'environnement et l'identifiant de la preuve, donc la décision se justifie à la lecture. Prochaine vérification : ajouter au test un journal où la seule restauration OK est en recette, sans aucune ligne de production (STOP « preuve absente » attendu), puis rejouer le contrôle sur le journal du nouvel essai de production dès qu'il existe. — Benjamin
+
+## Vérification finale
+
+- [x] Notre dépôt GitHub et ses branches s’ouvrent sans connexion.
+- [x] LIVRABLE.md est sur main avec les deux parties et les six réponses.
+- [x] Les SHA, la pull request et les résultats cités sont consultables.
+- [x] La branche du matin pointe toujours sur le SHA figé à 11 h 50.
+- [x] Le dépôt contient seulement des données fictives et des preuves du TP.
+- [x] J’ai envoyé le lien avant 12 h 50 et conservé la référence du formulaire.
