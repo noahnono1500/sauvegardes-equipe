@@ -15,7 +15,10 @@
 - Vérification : la copie du fichier a d'abord échoué ; sur bb29fd9 les 3 journaux renvoyaient encore `Usage`, code 2. Sur 69d3103 : `test-controle.sh` 3/3 OK code 0 ; ok → GO code 0 ; absentes → STOP code 1 ; echec → STOP code 1.
 
 **Benjamin (tests)**
-- [Benjamin : sa demande à l'IA, sa contrainte, ce qu'il a corrigé, son résultat sur 6c10f56 puis sur f1d55be]
+- Demande : j'ai demandé à Claude un test bash qui lance la commande imposée sur les 3 journaux de restauration, avec ok → GO code 0, absentes → STOP code 1, echec → STOP code 1.
+- Contraintes données : ne modifier ni le script ni `tests/test-controle.sh`, garder les codes 0/1/2, suivre le style des tests existants, et ne pas dépendre du texte exact des messages, qui n'était pas encore fixé avec Noah.
+- Relu et retenu : après relecture avec `git diff --cached`, j'ai gardé un test qui vérifie le code de sortie et le préfixe `GO : `/`STOP : ` de la dernière ligne. Il exécute les 3 cas même si l'un échoue, pour voir tous les résultats d'un coup. J'ai aussi gardé les deux commits séparés (test, puis CI).
+- Vérification : hypothèse « sur la base, le test échoue car le script refuse le 4e argument ». Sur aca2235 puis bb29fd9 : 3 × `ÉCHEC … obtenu code 2 : Usage`, code 1. Sur f1d55be (après le merge des deux branches) : 3 × OK, code 0. Incident : sous PowerShell, `bash` lançait WSL au lieu de Git Bash ; j'ai relancé avec `C:\Program Files\Git\bin\bash.exe` et `$LASTEXITCODE`.
 
 ### Q2 · Commits et pull request
 
@@ -25,11 +28,14 @@
 - Découpage : la donnée dans un commit, la logique dans l'autre, pour relire ou annuler chacun séparément. Preuve : bb29fd9 seul ne gère pas encore le 4e argument (code 2).
 
 **Benjamin · Bnjdj**
-- [Benjamin : 16e14cb, aa7adb9, f1d55be et la raison de son découpage]
+- 16e14cb : ajout de `tests/test-restaurations.sh`, qui teste les 3 journaux avec le code de sortie et le verdict attendus.
+- aa7adb9 : ajout de `- bash tests/test-restaurations.sh` dans le job `tests_controle` de `.gitlab-ci.yml`.
+- f1d55be : merge `--no-ff` de la branche de Noah dans `tests-restaurations` avant la revue, comme demandé pour deux postes. Les commits des deux auteurs sont conservés.
+- Découpage : écrire le test et décider qu'il bloque le pipeline sont deux décisions distinctes. On peut relire ou annuler l'une sans l'autre. Preuve : 16e14cb seul échoue sur la base (code 1), ce qui montre que le test détecte bien l'absence du contrôle.
 
 **Pull request** : https://github.com/noahnono1500/sauvegardes-equipe/pull/2 (fusionnée sans squash par 68eddf4). La PR #1 a été fermée sans fusion, car elle doublonnait la #2 qui réunit nos 4 commits.
 
-**Revue** : Noah a rejoué sur f1d55be `test-controle.sh` (3/3 OK, code 0), `test-restaurations.sh` (3/3 OK, code 0) et `restaurations-echec.tsv` (`restauration ECHEC (INS-20261209-001, 03:06)`, STOP, code 1), puis a approuvé. Il a ensuite rejoué `restaurations-absentes.tsv` sur 68eddf4 (`restauration ABSENTE (INS-20261209-001)`, STOP, code 1). Fusion faite avant la revue par erreur ; revue rejouée ensuite sur 68eddf4, contenu identique à f1d55be testé. [Benjamin : son retour de revue sur les commits de Noah]
+**Revue** : Noah a rejoué sur f1d55be `test-controle.sh` (3/3 OK, code 0), `test-restaurations.sh` (3/3 OK, code 0) et `restaurations-echec.tsv` (`restauration ECHEC (INS-20261209-001, 03:06)`, STOP, code 1), puis a approuvé. Il a ensuite rejoué `restaurations-absentes.tsv` sur 68eddf4 (`restauration ABSENTE (INS-20261209-001)`, STOP, code 1). Fusion faite avant la revue par erreur ; revue rejouée ensuite sur 68eddf4, contenu identique à f1d55be testé. De son côté, Benjamin a relu les commits de Noah et rejoué `restaurations-echec.tsv` sur 68eddf4 : `inscriptions : restauration ECHEC (INS-20261209-001, 03:06)` puis `STOP : 3/3 sauvegardes OK, restauration KO (production)`, code 1. Le script compare bien l'identifiant et pas seulement le statut. Remarque laissée dans la PR : à 3 arguments, le script sort « restauration NON FOURNIE », donc le job `controle_sauvegardes` échouera.
 
 ### Q3 · Décision de livraison
 
@@ -40,4 +46,5 @@
   - `restaurations-echec.tsv` → `inscriptions : restauration ECHEC (INS-20261209-001, 03:06)`, STOP, code 1
   - `tests/test-controle.sh` 3/3 OK code 0 ; `tests/test-restaurations.sh` 3/3 OK code 0
 - Décision (Noah) : GO pour livrer 68eddf4, car le contrôle rend le verdict attendu sur les 3 journaux et ne change pas Portail et Connexion.
+- Décision (Benjamin) : GO pour 68eddf4. Mon test, qui échouait sur aca2235 et bb29fd9, passe sur cette version (3/3, code 0), et les anciens tests passent toujours. Observation liée à la révision bb29fd9 : avec seulement `inscriptions` ajouté à l'inventaire, le contrôle à 3 arguments affichait `GO : 3/3` sans aucune preuve de restauration. Livrer cette révision aurait validé une sauvegarde peut-être impossible à restaurer. Sur 68eddf4, le même appel donne STOP « restauration NON FOURNIE ». Vérification suivante proposée : ajouter un cas de test avec un journal de restauration illisible (code 2 attendu) et un cas où la restauration OK concerne un autre environnement que `production` (STOP attendu).
 - Preuve manquante : le job CI `controle_sauvegardes` appelle encore le script sans journal de restauration, il sort donc STOP code 1. Vérification suivante : brancher le vrai journal de restauration de la nuit dans ce job et vérifier qu'il sort GO sur le pipeline.
